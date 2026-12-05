@@ -35,3 +35,4 @@ overrides:
   '@vitest/mocker': '>=4.1.12 <5'
   '@vue/server-renderer@3': '>=3.5.42 <4'
   '@ai-sdk/provider-utils@4': '>=4.0.33 <5'
+  'minimatch@10': '>=11.0.8 <12'
