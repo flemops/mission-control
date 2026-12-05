@@ -10,6 +10,7 @@ onlyBuiltDependencies:
 minimumReleaseAge: 10080
 # Security hotfixes younger than the 7-day gate; remove entries once they age out.
 minimumReleaseAgeExclude:
+  - minimatch@11.0.10 # security fix (OSV), younger than the 7-day gate; remove once aged out
   - cross-spawn@7.1.2 # security fix (OSV), younger than the 7-day gate; remove once aged out
   - next@16.2.11 # 9 advisories incl. SSRF + middleware bypass (published 2026-07-21)
   - '@next/*' # env/swc/eslint siblings; versions are exact-pinned by next itself
@@ -35,4 +36,4 @@ overrides:
   '@vitest/mocker': '>=4.1.12 <5'
   '@vue/server-renderer@3': '>=3.5.42 <4'
   '@ai-sdk/provider-utils@4': '>=4.0.33 <5'
-  'minimatch@10': '>=11.0.8 <12'
+  'minimatch@10': '>=11.0.10 <12'
