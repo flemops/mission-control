@@ -10,15 +10,28 @@ onlyBuiltDependencies:
 minimumReleaseAge: 10080
 # Security hotfixes younger than the 7-day gate; remove entries once they age out.
 minimumReleaseAgeExclude:
+  - cross-spawn@7.1.2 # security fix (OSV), younger than the 7-day gate; remove once aged out
   - next@16.2.11 # 9 advisories incl. SSRF + middleware bypass (published 2026-07-21)
   - '@next/*' # env/swc/eslint siblings; versions are exact-pinned by next itself
   - brace-expansion@5.0.8 # GHSA-mh99-v99m-4gvg DoS (published 2026-07-23)
 
 overrides:
-  postcss@8: '>=8.5.18 <9'
-  sharp: '>=0.35.0 <0.36.0'
-  brace-expansion@1: '>=1.1.16 <2'
-  brace-expansion@2: '>=2.1.2 <3'
-  brace-expansion@5: '>=5.0.8 <6'
+  postcss@8: '>=8.5.23 <9'
+  sharp: '>=0.35.5 <0.36.0'
+  brace-expansion@1: '>=1.1.21 <2'
+  brace-expansion@2: '>=2.1.7 <3'
+  brace-expansion@5: '>=5.0.12 <6'
   ts-deepmerge: '>=8.0.0'
   eslint-plugin-react-hooks: ~7.0.1
+  undici@7: '>=7.30.1 <8'
+  cross-spawn@7: '>=7.1.0 <8'
+  js-yaml@4: '>=4.3.2 <5'
+  browserslist@4: '>=4.28.7 <5'
+  nanoid@3: '>=3.3.18 <4'
+  source-map-js: '>=1.2.2 <2'
+  fflate@0.6: '>=0.6.11 <0.7'
+  fast-copy@4: '>=4.1.0 <5'
+  baseline-browser-mapping: '>=2.11.0'
+  '@vitest/mocker': '>=4.1.12 <5'
+  '@vue/server-renderer@3': '>=3.5.42 <4'
+  '@ai-sdk/provider-utils@4': '>=4.0.33 <5'
