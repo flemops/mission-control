@@ -65,8 +65,8 @@ jobs:
       - name: "Validate scan reports"
         run: |
           for f in old-results.json new-results.json; do
-            if ! jq -e 'type=="object" and (.results|type=="array")' "$f" > /dev/null; then
-              echo "::error::$f is missing or not an OSV report (scanner failed)"
+            if ! jq -s -e 'length==1 and (.[0]|type=="object" and (.results|type=="array") and all(.results[]; type=="object" and (.packages|type=="array")))' "$f" > /dev/null; then
+              echo "::error::invalid OSV report: $f"
               exit 1
             fi
           done

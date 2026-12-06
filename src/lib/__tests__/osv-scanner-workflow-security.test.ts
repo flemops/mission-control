@@ -103,9 +103,13 @@ describe('OSV-Scanner workflow security contract', () => {
     const validate = steps[order[6]]
     expect(validate).toContain('old-results.json')
     expect(validate).toContain('new-results.json')
-    // Shape check: an OSV report is an object with a results array; `[]` or `{}` must be rejected.
-    const filter = /jq -e '([^']+)'/.exec(validate)?.[1]
-    expect(filter).toBe('type=="object" and (.results|type=="array")')
+    // Shape check on the first and only JSON document (the reporter reads only the first):
+    // slurp (-s) + length==1, object with a results array whose items hold a packages array.
+    const filter = /jq (-s -e) '([^']+)'/.exec(validate)
+    expect(filter?.[1]).toBe('-s -e')
+    expect(filter?.[2]).toBe(
+      'length==1 and (.[0]|type=="object" and (.results|type=="array") and all(.results[]; type=="object" and (.packages|type=="array")))',
+    )
     expect(validate).toContain('exit 1')
     expect(validate).not.toMatch(/^\s+if:/m)
     expect(reporters[0]).not.toMatch(/^\s+if:/m)
