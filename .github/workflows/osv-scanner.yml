@@ -13,15 +13,118 @@ concurrency:
 permissions:
   contents: read
 
+# Strict parity with google/osv-scanner-action's osv-scanner-reusable-pr.yml
+# (same pinned SHAs, same old/new comparison, same --fail-on-vuln=true), called
+# as direct steps and WITHOUT job `outputs:`. The reusable workflow exports the
+# base-branch scan as a job output, which fails with the annotation
+# "Job outputs exceed 1,048,576 bytes" when the base has many advisories.
 jobs:
-  scan:
+  osv-scan:
+    name: osv-scan
+    runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read
       security-events: write
-    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@9a498708959aeaef5ef730655706c5a1df1edbc2 # v2.3.8
-    with:
-      scan-args: |-
-        --lockfile=./pnpm-lock.yaml
-      upload-sarif: true
-      fail-on-vuln: true
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: "Resolve base commit"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          if [[ ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Base SHA missing or invalid for event $GITHUB_EVENT_NAME"
+            exit 1
+          fi
+          echo "BASE_SHA=$BASE_SHA" >> "$GITHUB_ENV"
+      - name: "Checkout target branch"
+        run: |
+          git checkout --detach "$BASE_SHA"
+      - name: "Run scanner on existing code"
+        uses: google/osv-scanner-action/osv-scanner-action@8dc09193bb540e09b23da07ad7e30bd33bf87018 # v2.3.8
+        continue-on-error: true
+        with:
+          scan-args: |-
+            --format=json
+            --output=old-results.json
+            --lockfile=./pnpm-lock.yaml
+      - name: "Checkout current branch"
+        run: |
+          git checkout -f $GITHUB_SHA
+      - name: "Run scanner on new code"
+        uses: google/osv-scanner-action/osv-scanner-action@8dc09193bb540e09b23da07ad7e30bd33bf87018 # v2.3.8
+        continue-on-error: true
+        with:
+          scan-args: |-
+            --format=json
+            --output=new-results.json
+            --lockfile=./pnpm-lock.yaml
+      - name: "Validate scan reports"
+        run: |
+          for f in old-results.json new-results.json; do
+            if ! jq -s -e 'length==1 and (.[0]|type=="object" and (.results|type=="array") and all(.results[]; type=="object" and (.packages|type=="array")))' "$f" > /dev/null; then
+              echo "::error::invalid OSV report: $f"
+              exit 1
+            fi
+          done
+      # Same image and entrypoint as osv-reporter-action@8dc09193 (v2.3.8), pinned by digest.
+      # The reporter replaces an undecodable report with an empty result and exits 0, so the
+      # warning is turned into a failure; the reporter's own exit code (--fail-on-vuln) is kept.
+      - name: "Run osv-scanner-reporter"
+        env:
+          OSV_IMAGE: ghcr.io/google/osv-scanner-action@sha256:48406c58197201fe55e56615ad9d414f85063da320e204d0b0ed460fb3908dba
+        run: |
+          set -o pipefail
+          log="$(mktemp "$RUNNER_TEMP/osv-reporter.XXXXXX")"
+          docker run --rm \
+            -e GITHUB_WORKSPACE=/github/workspace \
+            -v "$GITHUB_WORKSPACE":/github/workspace -w /github/workspace \
+            --entrypoint /root/osv-reporter "$OSV_IMAGE" \
+            --output=results.sarif \
+            --old=old-results.json \
+            --new=new-results.json \
+            --gh-annotations=true \
+            --fail-on-vuln=true 2>&1 | tee "$log"
+          rc=0
+          grep -q 'failed to open new results' "$log" || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            echo "::error::undecodable OSV report"
+            exit 1
+          elif [ "$rc" -eq 2 ]; then
+            echo "::error::reporter log unreadable"
+            exit 1
+          fi
+      - name: "Upload artifact"
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: OSV Scanner SARIF file
+          path: results.sarif
+          retention-days: 5
+      - name: "Upload old scan json results"
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: old-json-results
+          path: old-results.json
+          retention-days: 5
+      - name: "Upload new scan json results"
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: new-json-results
+          path: new-results.json
+          retention-days: 5
+      - name: "Upload to code-scanning"
+        id: "upload_artifact"
+        if: ${{ !cancelled() }}
+        uses: github/codeql-action/upload-sarif@cdefb33c0f6224e58673d9004f47f7cb3e328b89 # v4.31.10
+        with:
+          sarif_file: results.sarif
+      - name: "Error troubleshooter"
+        if: ${{ always() && steps.upload_artifact.outcome == 'failure' }}
+        run: |
+          echo "::error::Artifact upload failed. This is most likely caused by a error during scanning earlier in the workflow."
