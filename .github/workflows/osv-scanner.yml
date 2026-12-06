@@ -78,6 +78,7 @@ jobs:
           OSV_IMAGE: ghcr.io/google/osv-scanner-action@sha256:48406c58197201fe55e56615ad9d414f85063da320e204d0b0ed460fb3908dba
         run: |
           set -o pipefail
+          log="$(mktemp "$RUNNER_TEMP/osv-reporter.XXXXXX")"
           docker run --rm \
             -e GITHUB_WORKSPACE=/github/workspace \
             -v "$GITHUB_WORKSPACE":/github/workspace -w /github/workspace \
@@ -86,9 +87,14 @@ jobs:
             --old=old-results.json \
             --new=new-results.json \
             --gh-annotations=true \
-            --fail-on-vuln=true 2>&1 | tee reporter.log
-          if grep -q 'failed to open new results' reporter.log; then
+            --fail-on-vuln=true 2>&1 | tee "$log"
+          rc=0
+          grep -q 'failed to open new results' "$log" || rc=$?
+          if [ "$rc" -eq 0 ]; then
             echo "::error::undecodable OSV report"
+            exit 1
+          elif [ "$rc" -eq 2 ]; then
+            echo "::error::reporter log unreadable"
             exit 1
           fi
       - name: "Upload artifact"

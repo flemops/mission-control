@@ -70,8 +70,14 @@ describe('OSV-Scanner workflow security contract', () => {
     expect(reporters[0]).toMatch(/OSV_IMAGE: ghcr\.io\/google\/osv-scanner-action@sha256:[0-9a-f]{64}/)
     expect(reporters[0]).toContain('--entrypoint /root/osv-reporter "$OSV_IMAGE"')
     expect(reporters[0]).toContain('set -o pipefail')
-    expect(reporters[0]).toContain('| tee reporter.log')
-    expect(reporters[0]).toContain("grep -q 'failed to open new results' reporter.log")
+    expect(reporters[0]).toContain('| tee "$log"')
+    // Log lives in a fresh temp file under RUNNER_TEMP (not a path inside the PR checkout);
+    // grep exit 0 = undecodable report, 2 = unreadable log, both fail the step; 1 = no match.
+    expect(reporters[0]).toContain('log="$(mktemp "$RUNNER_TEMP/osv-reporter.XXXXXX")"')
+    expect(reporters[0]).not.toContain('reporter.log')
+    expect(reporters[0]).toContain("grep -q 'failed to open new results' \"$log\" || rc=$?")
+    expect(reporters[0]).toContain('"$rc" -eq 0')
+    expect(reporters[0]).toContain('"$rc" -eq 2')
     expect(reporters[0]).toContain('exit 1')
     expect(reporters[0]).not.toContain('osv-reporter-action')
     expect(source).not.toContain('--fail-on-vuln=false')
