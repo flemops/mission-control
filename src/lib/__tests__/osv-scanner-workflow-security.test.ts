@@ -69,6 +69,39 @@ describe('OSV-Scanner workflow security contract', () => {
     expect(reporters[0]).not.toContain('continue-on-error')
     expect(source).not.toContain('--fail-on-vuln=false')
 
+    // Step order: checkout -> base resolution -> base scan -> PR scan -> report validation -> reporter.
+    const index = (needle: RegExp) => steps.findIndex((step) => needle.test(step))
+    const order = [
+      index(/uses:\s+actions\/checkout@/),
+      index(/name: "Resolve base commit"/),
+      index(/name: "Checkout target branch"/),
+      steps.indexOf(scans[0]),
+      index(/name: "Checkout current branch"/),
+      steps.indexOf(scans[1]),
+      index(/name: "Validate scan reports"/),
+      steps.indexOf(reporters[0]),
+    ]
+    expect(order.every((position) => position >= 0)).toBe(true)
+    expect([...order].sort((a, b) => a - b)).toEqual(order)
+
+    // Base commit comes from the event payload (pull_request and merge_group), validated as a SHA.
+    const resolve = steps[order[1]]
+    expect(resolve).toContain('github.event.pull_request.base.sha')
+    expect(resolve).toContain('github.event.merge_group.base_sha')
+    expect(resolve).toContain("grep -Eq '^[0-9a-f]{40}$'")
+    expect(resolve).toContain('exit 1')
+    expect(steps[order[2]]).toContain('git checkout --detach "$BASE_SHA"')
+    expect(source).not.toContain('GITHUB_BASE_REF')
+
+    // Both reports must exist and be valid JSON before the reporter runs.
+    const validate = steps[order[6]]
+    expect(validate).toContain('old-results.json')
+    expect(validate).toContain('new-results.json')
+    expect(validate).toContain('jq -e .')
+    expect(validate).toContain('exit 1')
+    expect(validate).not.toMatch(/^\s+if:/m)
+    expect(reporters[0]).not.toMatch(/^\s+if:/m)
+
     // SARIF goes to code-scanning through the pinned upload-sarif action.
     const upload = steps.find((step) =>
       /uses:\s+github\/codeql-action\/upload-sarif@[0-9a-f]{40}\b/.test(step),

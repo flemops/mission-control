@@ -31,9 +31,18 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: "Resolve base commit"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          if ! printf '%s' "$BASE_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::Base SHA missing or invalid for event ${{ github.event_name }}"
+            exit 1
+          fi
+          echo "BASE_SHA=$BASE_SHA" >> "$GITHUB_ENV"
       - name: "Checkout target branch"
         run: |
-          git checkout $GITHUB_BASE_REF
+          git checkout --detach "$BASE_SHA"
       - name: "Run scanner on existing code"
         uses: google/osv-scanner-action/osv-scanner-action@8dc09193bb540e09b23da07ad7e30bd33bf87018 # v2.3.8
         continue-on-error: true
@@ -53,6 +62,14 @@ jobs:
             --format=json
             --output=new-results.json
             --lockfile=./pnpm-lock.yaml
+      - name: "Validate scan reports"
+        run: |
+          for f in old-results.json new-results.json; do
+            if ! jq -e . "$f" > /dev/null; then
+              echo "::error::$f is missing or not valid JSON (scanner failed)"
+              exit 1
+            fi
+          done
       - name: "Run osv-scanner-reporter"
         uses: google/osv-scanner-action/osv-reporter-action@8dc09193bb540e09b23da07ad7e30bd33bf87018 # v2.3.8
         with:

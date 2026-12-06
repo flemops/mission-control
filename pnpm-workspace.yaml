@@ -12,9 +12,7 @@ minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   - minimatch@11.0.10 # security fix (OSV), younger than the 7-day gate; remove once aged out
   - cross-spawn@7.1.2 # security fix (OSV), younger than the 7-day gate; remove once aged out
-  - next@16.2.11 # 9 advisories incl. SSRF + middleware bypass (published 2026-07-21)
   - '@next/*' # env/swc/eslint siblings; versions are exact-pinned by next itself
-  - brace-expansion@5.0.8 # GHSA-mh99-v99m-4gvg DoS (published 2026-07-23)
 
 overrides:
   postcss@8: '>=8.5.23 <9'
@@ -34,6 +32,15 @@ overrides:
   fast-copy@4: '>=4.1.0 <5'
   baseline-browser-mapping: '>=2.11.0'
   '@vitest/mocker': '>=4.1.12 <5'
-  '@vue/server-renderer@3': '>=3.5.42 <4'
+  'vue@3': '>=3.5.46 <4'
+  '@vue/compiler-core@3': '>=3.5.46 <4'
+  '@vue/compiler-dom@3': '>=3.5.46 <4'
+  '@vue/compiler-sfc@3': '>=3.5.46 <4'
+  '@vue/compiler-ssr@3': '>=3.5.46 <4'
+  '@vue/reactivity@3': '>=3.5.46 <4'
+  '@vue/runtime-core@3': '>=3.5.46 <4'
+  '@vue/runtime-dom@3': '>=3.5.46 <4'
+  '@vue/server-renderer@3': '>=3.5.46 <4'
+  '@vue/shared@3': '>=3.5.46 <4'
   '@ai-sdk/provider-utils@4': '>=4.0.33 <5'
   'minimatch@10': '>=11.0.10 <12'
