@@ -88,7 +88,13 @@ describe('OSV-Scanner workflow security contract', () => {
     const resolve = steps[order[1]]
     expect(resolve).toContain('github.event.pull_request.base.sha')
     expect(resolve).toContain('github.event.merge_group.base_sha')
-    expect(resolve).toContain("grep -Eq '^[0-9a-f]{40}$'")
+    expect(resolve).toContain('[[ ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]')
+    // Event expressions live in env:, never interpolated into run:.
+    const runAt = resolve.indexOf('run: |')
+    const [resolveEnv, resolveRun] = [resolve.slice(0, runAt), resolve.slice(runAt)]
+    expect(resolveEnv).toContain('github.event.pull_request.base.sha')
+    expect(resolveRun).not.toContain('${{')
+    expect(resolveRun).toContain('$GITHUB_EVENT_NAME')
     expect(resolve).toContain('exit 1')
     expect(steps[order[2]]).toContain('git checkout --detach "$BASE_SHA"')
     expect(source).not.toContain('GITHUB_BASE_REF')
@@ -97,7 +103,9 @@ describe('OSV-Scanner workflow security contract', () => {
     const validate = steps[order[6]]
     expect(validate).toContain('old-results.json')
     expect(validate).toContain('new-results.json')
-    expect(validate).toContain('jq -e .')
+    // Shape check: an OSV report is an object with a results array; `[]` or `{}` must be rejected.
+    const filter = /jq -e '([^']+)'/.exec(validate)?.[1]
+    expect(filter).toBe('type=="object" and (.results|type=="array")')
     expect(validate).toContain('exit 1')
     expect(validate).not.toMatch(/^\s+if:/m)
     expect(reporters[0]).not.toMatch(/^\s+if:/m)

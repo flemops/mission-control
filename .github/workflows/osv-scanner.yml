@@ -35,8 +35,8 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
-          if ! printf '%s' "$BASE_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
-            echo "::error::Base SHA missing or invalid for event ${{ github.event_name }}"
+          if [[ ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Base SHA missing or invalid for event $GITHUB_EVENT_NAME"
             exit 1
           fi
           echo "BASE_SHA=$BASE_SHA" >> "$GITHUB_ENV"
@@ -65,8 +65,8 @@ jobs:
       - name: "Validate scan reports"
         run: |
           for f in old-results.json new-results.json; do
-            if ! jq -e . "$f" > /dev/null; then
-              echo "::error::$f is missing or not valid JSON (scanner failed)"
+            if ! jq -e 'type=="object" and (.results|type=="array")' "$f" > /dev/null; then
+              echo "::error::$f is missing or not an OSV report (scanner failed)"
               exit 1
             fi
           done
