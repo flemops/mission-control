@@ -59,14 +59,21 @@ describe('OSV-Scanner workflow security contract', () => {
     expect(scans[1]).toContain('--output=new-results.json')
 
     // The reporter compares old vs new, fails on any new vulnerability, and cannot be skipped over.
-    const reporters = steps.filter((step) =>
-      new RegExp(`uses:\\s+google/osv-scanner-action/osv-reporter-action@${OSV_SHA}`).test(step),
-    )
+    const reporters = steps.filter((step) => step.startsWith('name: "Run osv-scanner-reporter"'))
     expect(reporters).toHaveLength(1)
     expect(reporters[0]).toContain('--old=old-results.json')
     expect(reporters[0]).toContain('--new=new-results.json')
     expect(reporters[0]).toContain('--fail-on-vuln=true')
     expect(reporters[0]).not.toContain('continue-on-error')
+    // Reporter image pinned by digest, run in a shell step that keeps its exit code (pipefail)
+    // and fails when the reporter swaps an undecodable report for an empty one.
+    expect(reporters[0]).toMatch(/OSV_IMAGE: ghcr\.io\/google\/osv-scanner-action@sha256:[0-9a-f]{64}/)
+    expect(reporters[0]).toContain('--entrypoint /root/osv-reporter "$OSV_IMAGE"')
+    expect(reporters[0]).toContain('set -o pipefail')
+    expect(reporters[0]).toContain('| tee reporter.log')
+    expect(reporters[0]).toContain("grep -q 'failed to open new results' reporter.log")
+    expect(reporters[0]).toContain('exit 1')
+    expect(reporters[0]).not.toContain('osv-reporter-action')
     expect(source).not.toContain('--fail-on-vuln=false')
 
     // Step order: checkout -> base resolution -> base scan -> PR scan -> report validation -> reporter.

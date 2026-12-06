@@ -70,15 +70,27 @@ jobs:
               exit 1
             fi
           done
+      # Same image and entrypoint as osv-reporter-action@8dc09193 (v2.3.8), pinned by digest.
+      # The reporter replaces an undecodable report with an empty result and exits 0, so the
+      # warning is turned into a failure; the reporter's own exit code (--fail-on-vuln) is kept.
       - name: "Run osv-scanner-reporter"
-        uses: google/osv-scanner-action/osv-reporter-action@8dc09193bb540e09b23da07ad7e30bd33bf87018 # v2.3.8
-        with:
-          scan-args: |-
-            --output=results.sarif
-            --old=old-results.json
-            --new=new-results.json
-            --gh-annotations=true
-            --fail-on-vuln=true
+        env:
+          OSV_IMAGE: ghcr.io/google/osv-scanner-action@sha256:48406c58197201fe55e56615ad9d414f85063da320e204d0b0ed460fb3908dba
+        run: |
+          set -o pipefail
+          docker run --rm \
+            -e GITHUB_WORKSPACE=/github/workspace \
+            -v "$GITHUB_WORKSPACE":/github/workspace -w /github/workspace \
+            --entrypoint /root/osv-reporter "$OSV_IMAGE" \
+            --output=results.sarif \
+            --old=old-results.json \
+            --new=new-results.json \
+            --gh-annotations=true \
+            --fail-on-vuln=true 2>&1 | tee reporter.log
+          if grep -q 'failed to open new results' reporter.log; then
+            echo "::error::undecodable OSV report"
+            exit 1
+          fi
       - name: "Upload artifact"
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
